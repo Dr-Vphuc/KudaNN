@@ -3,7 +3,9 @@
  * Cách dùng: bench [so_lan_lap] [thu_muc_ket_qua]   (mặc định: 3, results)
  *
  * Mỗi phép đo gồm fit + predict (kể cả cấp phát và chép dữ liệu lên GPU),
- * chạy nháp một lần rồi lấy trung vị của các lần lặp.
+ * chạy nháp rồi lấy trung vị của các lần lặp. Với GPU, phần chạy nháp kéo dài ít nhất
+ * BENCH_GPU_WARMUP_S giây: GPU hạ xung nhịp khi rảnh (ví dụ trong lúc chờ CPU đo),
+ * chỉ chạy nháp một lần ngắn thì chưa kịp tăng lại.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,6 +20,7 @@
 #define BENCH_TEST_RATIO 0.3
 #define BENCH_DEFAULT_THREADS 256
 #define BENCH_FIXED_SIZE 7111
+#define BENCH_GPU_WARMUP_S 0.5
 
 static const int PAPER_SIZES[] = { 728, 3751, 5824, 7111, 11648 };
 static const int PAPER_THREADS[] = { 16, 32, 64, 128, 256 };
@@ -51,8 +54,11 @@ static double measure(const DataSplit *s, KudaNNMode mode, int threads, int repe
     KudaNNClassifier clf;
     kudann_init(&clf, BENCH_K, mode, threads);
 
-    kudann_fit(&clf, s->X_train, s->y_train, s->n_train, s->n_features);
-    kudann_predict(&clf, s->X_test, s->n_test, preds);
+    double warmup_until = kudann_now() + (mode == MODE_CUDA ? BENCH_GPU_WARMUP_S : 0.0);
+    do {
+        kudann_fit(&clf, s->X_train, s->y_train, s->n_train, s->n_features);
+        kudann_predict(&clf, s->X_test, s->n_test, preds);
+    } while (kudann_now() < warmup_until);
 
     for (int r = 0; r < repeats; ++r) {
         double start = kudann_now();

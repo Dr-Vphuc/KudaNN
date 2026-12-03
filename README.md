@@ -58,4 +58,4 @@ Chế độ CUDA khi đó chạy bằng CPU: dùng để kiểm thử logic, kh�
 
 - Dữ liệu benchmark là dữ liệu tổng hợp (10 đặc trưng, 6 đặc trưng có ích, 3 lớp, seed 42), không phải dữ liệu gốc của paper.
 - Cách chia train/test của Iris (80/20, seed 42) không trùng với sklearn nên accuracy có thể khác một chút.
-- Thời gian đo gồm cả `fit` và chép dữ liệu lên GPU, lấy trung vị sau một lần chạy nháp.
+- Thời gian đo gồm cả `fit` và chép dữ liệu lên GPU, lấy trung vị. Trước khi đo GPU có chạy nháp ít nhất 0,5 giây để GPU lên đủ xung nhịp.
