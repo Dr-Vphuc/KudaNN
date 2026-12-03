@@ -44,6 +44,22 @@ Kết quả CSV nằm trong `results/`:
 
 Tuỳ chọn: `make bench-run REPEATS=5`, `make paper OUT=ket_qua`, `make NVCC_ARCH=-arch=sm_89`.
 
+## Kết quả trên Tesla T4 (Colab)
+
+Số liệu gốc ở `results/t4/`. k=5, trung vị 3 lần lặp, 256 threads/block.
+
+| Số mẫu | CPU (s) | GPU (s) | Speedup |
+|---|---|---|---|
+| 728 | 0,0119 | 0,0011 | 10,6× |
+| 3751 | 0,395 | 0,0085 | 46,4× |
+| 5824 | 1,007 | 0,0139 | 72,7× |
+| 7111 | 1,540 | 0,0173 | 88,8× |
+| 11648 | 4,964 | 0,0312 | 159,1× |
+
+- Hình 3 (Iris, k=3): CPU và CUDA cùng đạt 93,33%, trùng 30/30 nhãn. Paper đạt 100%; hai mẫu sai (77, 119) nằm ở vùng giáp ranh giữa hai lớp.
+- Hình 4–5: lợi thế của GPU tăng theo số mẫu như paper. CPU và GPU cho cùng dự đoán ở mọi kích thước.
+- Hình 6 (7111 mẫu): 16–64 threads/block chạy gần bằng nhau (14,4–14,6 ms), 256 threads/block chậm nhất (17,3 ms).
+
 ## Máy không có GPU
 
 ```bash

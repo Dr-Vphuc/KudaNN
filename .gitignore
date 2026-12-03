@@ -4,4 +4,5 @@
 /test_known
 /eval_iris
 /bench
-/results/
+/results/*
+!/results/t4/

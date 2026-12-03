@@ -1,0 +1,3 @@
+paper,ket_qua,doi_chieu
+"Hinh 4-5 CPU/GPU theo so mau","728 mau: 10.61x; 11648 mau: 159.08x","Loi the CUDA tang giua hai dau dai do."
+"Hinh 6 threads/block","Nhanh nhat: 32 threads/block (14.44 ms)","Co cau hinh it threads chay nhanh hon cau hinh nhieu nhat."

@@ -1,0 +1,2 @@
+k,seed,n_train,n_test,cpu_accuracy,cuda_accuracy,cpu_gpu_mismatches,gpu
+3,42,120,30,0.9333,0.9333,0,"Tesla T4"
