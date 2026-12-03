@@ -1,7 +1,28 @@
+#if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
+#define _POSIX_C_SOURCE 199309L
+#endif
+
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include "kudann.h"
+
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
+double kudann_now(void) {
+#ifdef _WIN32
+    LARGE_INTEGER freq, counter;
+    QueryPerformanceFrequency(&freq);
+    QueryPerformanceCounter(&counter);
+    return (double)counter.QuadPart / (double)freq.QuadPart;
+#else
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
+#endif
+}
 
 void kudann_init(KudaNNClassifier *clf, int k, KudaNNMode mode, int threads_per_block) {
     clf->k = k;
@@ -54,15 +75,9 @@ void kudann_predict(const KudaNNClassifier *clf, const float *X_test, int n_test
 }
 
 double kudann_predict_with_timing(const KudaNNClassifier *clf, const float *X_test, int n_test, int *preds) {
-    struct timespec start, end;
-    clock_gettime(CLOCK_MONOTONIC, &start);
-
+    double start = kudann_now();
     kudann_predict(clf, X_test, n_test, preds);
-
-    clock_gettime(CLOCK_MONOTONIC, &end);
-    double elapsed = (double)(end.tv_sec - start.tv_sec) +
-                     (double)(end.tv_nsec - start.tv_nsec) / 1e9;
-    return elapsed;
+    return kudann_now() - start;
 }
 
 double kudann_score(const int *y_true, const int *y_pred, int n_samples) {

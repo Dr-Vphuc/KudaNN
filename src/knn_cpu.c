@@ -1,9 +1,9 @@
 #include <stdlib.h>
-#include <math.h>
 #include "kudann.h"
 
 typedef struct {
-    float dist;
+    float dist;   /* Bình phương khoảng cách Euclid */
+    int index;    /* Chỉ số điểm train, dùng để phân xử khi khoảng cách bằng nhau */
     int label;
 } Neighbor;
 
@@ -12,7 +12,7 @@ static int cmp_neighbor(const void *a, const void *b) {
     const Neighbor *nb = (const Neighbor *)b;
     if (na->dist < nb->dist) return -1;
     if (na->dist > nb->dist) return 1;
-    return 0;
+    return (na->index > nb->index) - (na->index < nb->index);
 }
 
 void knn_cpu_predict(
@@ -20,6 +20,10 @@ void knn_cpu_predict(
     const float *X_test, int n_test, int n_features,
     int k, int *preds
 ) {
+    if (n_train <= 0 || n_test <= 0) return;
+    if (k > n_train) k = n_train;
+    if (k < 1) k = 1;
+
     Neighbor *neighbors = (Neighbor *)malloc((size_t)n_train * sizeof(Neighbor));
     if (!neighbors) return;
 
@@ -33,7 +37,8 @@ void knn_cpu_predict(
                 float diff = x_i[f] - x_q[f];
                 sum_sq += diff * diff;
             }
-            neighbors[i].dist = sqrtf(sum_sq);
+            neighbors[i].dist = sum_sq;
+            neighbors[i].index = i;
             neighbors[i].label = y_train[i];
         }
 

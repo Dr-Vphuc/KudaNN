@@ -1,0 +1,7 @@
+*.o
+*.exe
+/kudann_demo
+/test_known
+/eval_iris
+/bench
+/results/
