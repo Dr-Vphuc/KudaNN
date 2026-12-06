@@ -1,0 +1,2 @@
+gpu,compute_capability,compiler,cpu_threads,repeats,cpu_repeats,threads_per_block,window,k
+"Tesla T4",7.5,"13.3.0",2,3,1,128,-1,1

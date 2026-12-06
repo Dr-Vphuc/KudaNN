@@ -6,6 +6,7 @@
 /bench
 /results/*
 !/results/t4/
+!/results/ts_t4/
 /data/
 /test_dtw
 /eval_ucr
