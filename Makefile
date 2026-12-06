@@ -31,22 +31,27 @@ TS_OBJ   = src/dtw_cpu.o src/ucr_data.o
 
 ifeq ($(CPU_ONLY),1)
   BACKEND_OBJ = src/knn_cuda_stub.o
+  TS_BACKEND  = src/ts_cuda_stub.o
   LINK        = $(CC)
 else
   BACKEND_OBJ = src/knn_cuda.o
+  TS_BACKEND  = src/ts_cuda.o
   LINK        = $(NVCC) $(NVCC_ARCH)
 endif
 
-BINS = kudann_demo test_known eval_iris bench test_dtw eval_ucr
+BINS = kudann_demo test_known eval_iris bench test_dtw eval_ucr bench_ts
 
-.PHONY: all test iris bench-run paper test-ts ucr clean
+.PHONY: all test iris bench-run paper test-ts ucr bench-ts clean
 
 all: $(BINS)
 
-src/%.o: src/%.c include/kudann.h include/kudann_ts.h include/experiment.h
+src/%.o: src/%.c include/kudann.h include/kudann_ts.h include/ts_core.h include/experiment.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 src/knn_cuda.o: src/knn_cuda.cu include/kudann.h
+	$(NVCC) $(NVCCFLAGS) -c $< -o $@
+
+src/ts_cuda.o: src/ts_cuda.cu include/kudann_ts.h include/ts_core.h
 	$(NVCC) $(NVCCFLAGS) -c $< -o $@
 
 kudann_demo: main.c $(CORE_OBJ) $(BACKEND_OBJ)
@@ -65,13 +70,17 @@ bench: experiments/bench.c $(CORE_OBJ) $(EXP_OBJ) $(BACKEND_OBJ)
 	$(CC) $(CFLAGS) -c experiments/bench.c -o experiments/bench.o
 	$(LINK) experiments/bench.o $(CORE_OBJ) $(EXP_OBJ) $(BACKEND_OBJ) $(LDLIBS) -o $@
 
-test_dtw: tests/test_dtw.c $(CORE_OBJ) $(TS_OBJ) $(BACKEND_OBJ)
+test_dtw: tests/test_dtw.c $(CORE_OBJ) $(TS_OBJ) $(BACKEND_OBJ) $(TS_BACKEND)
 	$(CC) $(CFLAGS) -c tests/test_dtw.c -o tests/test_dtw.o
-	$(LINK) tests/test_dtw.o $(CORE_OBJ) $(TS_OBJ) $(BACKEND_OBJ) $(LDLIBS) -o $@
+	$(LINK) tests/test_dtw.o $(CORE_OBJ) $(TS_OBJ) $(BACKEND_OBJ) $(TS_BACKEND) $(LDLIBS) -o $@
 
 eval_ucr: experiments/eval_ucr.c $(CORE_OBJ) $(TS_OBJ) $(EXP_OBJ) $(BACKEND_OBJ)
 	$(CC) $(CFLAGS) -c experiments/eval_ucr.c -o experiments/eval_ucr.o
 	$(LINK) experiments/eval_ucr.o $(CORE_OBJ) $(TS_OBJ) $(EXP_OBJ) $(BACKEND_OBJ) $(LDLIBS) -o $@
+
+bench_ts: experiments/bench_ts.c $(CORE_OBJ) $(TS_OBJ) $(EXP_OBJ) $(BACKEND_OBJ) $(TS_BACKEND)
+	$(CC) $(CFLAGS) -c experiments/bench_ts.c -o experiments/bench_ts.o
+	$(LINK) experiments/bench_ts.o $(CORE_OBJ) $(TS_OBJ) $(EXP_OBJ) $(BACKEND_OBJ) $(TS_BACKEND) $(LDLIBS) -o $@
 
 test: test_known
 	./test_known
@@ -82,6 +91,10 @@ test-ts: test_dtw
 
 ucr: eval_ucr
 	./eval_ucr --out $(OUT)/ts
+
+# CPU 1 luồng, CPU nhiều luồng (cần OPENMP=1) và GPU hướng A; đo cả DTW và ED
+bench-ts: bench_ts
+	./bench_ts --out $(OUT)/ts
 
 iris: eval_iris
 	./eval_iris $(OUT)

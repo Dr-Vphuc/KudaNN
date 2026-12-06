@@ -2,53 +2,19 @@
 #include <stdlib.h>
 #include "kudann.h"
 #include "kudann_ts.h"
+#include "ts_core.h"
 
+/* ED và DTW dùng chung lõi với bản CUDA (include/ts_core.h); trên CPU các bước nhảy đều bằng 1. */
 float ts_ed_distance(const float *a, const float *b, int length) {
-    float sum = 0.0f;
-    for (int t = 0; t < length; ++t) {
-        float diff = a[t] - b[t];
-        sum += diff * diff;
-    }
-    return sum;
+    return ts_ed_core(a, b, 1, length);
 }
 
 size_t ts_dtw_work_size(int length) {
     return 2 * ((size_t)length + 1);
 }
 
-/*
- * DTW bằng quy hoạch động hai hàng. Ô (i, j) với 1 <= i, j <= L chỉ được tính khi |i - j| <= w;
- * các ô ngoài dải có giá trị vô cùng. prev/curr được dịch một chỉ số để cột 0 làm biên.
- */
 float ts_dtw_distance(const float *a, const float *b, int length, int window, float *work) {
-    int w = (window < 0 || window > length - 1) ? length - 1 : window;
-    float *prev = work;
-    float *curr = work + (length + 1);
-
-    prev[0] = 0.0f;
-    for (int j = 1; j <= length; ++j) prev[j] = INFINITY;
-
-    for (int i = 1; i <= length; ++i) {
-        int lo = i - w > 1 ? i - w : 1;
-        int hi = i + w < length ? i + w : length;
-        float ai = a[i - 1];
-
-        curr[lo - 1] = INFINITY;
-        for (int j = lo; j <= hi; ++j) {
-            float diff = ai - b[j - 1];
-            float cost = diff * diff;
-            float best = prev[j - 1];
-            if (prev[j] < best) best = prev[j];
-            if (curr[j - 1] < best) best = curr[j - 1];
-            curr[j] = cost + best;
-        }
-        if (hi < length) curr[hi + 1] = INFINITY;
-
-        float *tmp = prev;
-        prev = curr;
-        curr = tmp;
-    }
-    return prev[length];
+    return ts_dtw_core(a, b, 1, length, window, work, 1);
 }
 
 /*

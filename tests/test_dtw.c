@@ -8,6 +8,7 @@
 #include <string.h>
 #include "kudann.h"
 #include "kudann_ts.h"
+#include "ts_core.h"
 
 #ifdef _OPENMP
 #include <omp.h>
@@ -165,6 +166,77 @@ static void test_thread_independence(void) {
 #endif
 }
 
+
+/*
+ * Giả lập kernel "một thread mỗi cặp" của GPU ngay trên CPU: chạy ts_process_pairs (đúng hàm kernel
+ * gọi) lần lượt cho từng tid, với train đã chuyển vị và scratch xen kẽ. Kết quả phải giống từng bit
+ * ma trận khoảng cách của CPU, dù số thread nhiều hơn hay ít hơn số cặp.
+ */
+static void test_gpu_kernel_emulation(void) {
+    enum { NTR = 19, NTE = 11, L = 23 };
+    float Xtr[NTR * L], Xte[NTE * L], Xtr_T[NTR * L];
+    static float expected[NTE * NTR], got[NTE * NTR];
+    for (int i = 0; i < NTR * L; ++i) Xtr[i] = rnd();
+    for (int i = 0; i < NTE * L; ++i) Xte[i] = rnd();
+    for (int i = 0; i < NTR; ++i)
+        for (int t = 0; t < L; ++t) Xtr_T[(size_t)t * NTR + i] = Xtr[(size_t)i * L + t];
+
+    const int thread_counts[] = {1, 2, 7, 32, 64, 209, 1000};
+    for (int m = 0; m < 2; ++m) {
+        TsMetric metric = m == 0 ? TS_METRIC_ED : TS_METRIC_DTW;
+        for (int w = -1; w <= 8; w += 3) {
+            ts_distance_matrix_cpu(metric, w, Xtr, NTR, Xte, NTE, L, expected);
+            for (size_t c = 0; c < sizeof(thread_counts) / sizeof(thread_counts[0]); ++c) {
+                int nth = thread_counts[c];
+                float *scratch = (float *)malloc(2 * (size_t)(L + 1) * nth * sizeof(float));
+                /* Làm bẩn scratch: lõi không được phụ thuộc vào giá trị cũ */
+                for (size_t i = 0; i < 2 * (size_t)(L + 1) * nth; ++i) scratch[i] = rnd() * 100.0f;
+                for (int i = 0; i < NTE * NTR; ++i) got[i] = -1.0f;
+                for (long long tid = 0; tid < nth; ++tid) {
+                    ts_process_pairs(tid, nth, (int)metric, w, Xtr_T, NTR, Xte, NTE, L, scratch, got);
+                }
+                CHECK(memcmp(expected, got, sizeof(got)) == 0,
+                      "giả lập kernel: metric=%d w=%d nthreads=%d khác CPU", (int)metric, w, nth);
+                free(scratch);
+            }
+        }
+    }
+}
+
+/* Chỉ chạy khi có GPU: ma trận khoảng cách từ GPU phải giống CPU từng bit */
+static void test_gpu_matches_cpu(void) {
+    if (!kudann_cuda_available()) {
+        printf("(bỏ qua kiểm tra GPU: không có GPU CUDA hoặc build không có CUDA)\n");
+        return;
+    }
+    enum { NTR = 53, NTE = 41, L = 70 };
+    float Xtr[NTR * L], Xte[NTE * L];
+    static float cpu[NTE * NTR], gpu[NTE * NTR];
+    for (int i = 0; i < NTR * L; ++i) Xtr[i] = rnd();
+    for (int i = 0; i < NTE * L; ++i) Xte[i] = rnd();
+
+    const int tpbs[] = {32, 128, 256, 1024};
+    int checked = 0;
+    for (int m = 0; m < 2; ++m) {
+        TsMetric metric = m == 0 ? TS_METRIC_ED : TS_METRIC_DTW;
+        for (int w = -1; w <= 10; w += 11) {
+            ts_distance_matrix_cpu(metric, w, Xtr, NTR, Xte, NTE, L, cpu);
+            for (size_t c = 0; c < sizeof(tpbs) / sizeof(tpbs[0]); ++c) {
+                for (int i = 0; i < NTE * NTR; ++i) gpu[i] = -1.0f;
+                TsCudaTiming tm;
+                int rc = ts_cuda_distance_matrix(metric, w, Xtr, NTR, Xte, NTE, L, tpbs[c], gpu, &tm);
+                CHECK(rc == 0, "GPU metric=%d w=%d tpb=%d trả về lỗi %d", (int)metric, w, tpbs[c], rc);
+                if (rc == 0) {
+                    CHECK(memcmp(cpu, gpu, sizeof(gpu)) == 0,
+                          "GPU khác CPU: metric=%d w=%d tpb=%d", (int)metric, w, tpbs[c]);
+                    checked++;
+                }
+            }
+        }
+    }
+    printf("(đã so GPU với CPU trong %d cấu hình)\n", checked);
+}
+
 static void test_tie_breaking(void) {
     /* Hai điểm train cách đều: chỉ số nhỏ hơn thắng, giống kudann.h */
     const float X[] = {-1, 1};
@@ -244,6 +316,8 @@ int main(void) {
     test_dtw_vs_reference_and_properties();
     test_knn_matches_existing();
     test_thread_independence();
+    test_gpu_kernel_emulation();
+    test_gpu_matches_cpu();
     test_tie_breaking();
     test_loader();
 

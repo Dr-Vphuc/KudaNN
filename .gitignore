@@ -11,3 +11,4 @@
 /eval_ucr
 /tmp_ucr_*
 /build_omp/
+/bench_ts

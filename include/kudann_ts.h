@@ -63,6 +63,28 @@ int ts_distance_matrix_cpu(
     float *dist
 );
 
+/* ---- Ma trận khoảng cách trên GPU (hướng A: một thread mỗi cặp test-train) ---- */
+
+typedef struct {
+    double h2d_s;      /* chép dữ liệu lên GPU */
+    double kernel_s;   /* kernel tính khoảng cách */
+    double d2h_s;      /* chép ma trận khoảng cách về */
+    int blocks;        /* kích thước lưới thực tế */
+    int threads_per_block;
+} TsCudaTiming;
+
+/*
+ * Cùng đầu vào và cùng kết quả (từng bit) với ts_distance_matrix_cpu.
+ * timing có thể là NULL. Trả về 0 nếu thành công, 1 nếu lỗi CUDA hoặc không đủ bộ nhớ GPU,
+ * 2 nếu không có GPU CUDA (hoặc build không có CUDA).
+ */
+int ts_cuda_distance_matrix(
+    TsMetric metric, int window,
+    const float *X_train, int n_train,
+    const float *X_test, int n_test, int length,
+    int threads_per_block, float *dist, TsCudaTiming *timing
+);
+
 /* Chọn k láng giềng gần nhất từ ma trận khoảng cách rồi bỏ phiếu. */
 void ts_classify_from_matrix(
     const float *dist, int n_test, int n_train,
