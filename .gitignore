@@ -6,3 +6,8 @@
 /bench
 /results/*
 !/results/t4/
+/data/
+/test_dtw
+/eval_ucr
+/tmp_ucr_*
+/build_omp/
