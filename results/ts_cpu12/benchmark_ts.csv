@@ -1,0 +1,9 @@
+dataset,length,n_train,n_test,metric,window,k,cpu_threads,threads_per_block,cpu1_s,cpun_s,gpu_s,gpu_kernel_s,gpu_h2d_s,gpu_d2h_s,speedup_vs_cpu1,speedup_vs_cpun,matrix_mismatches,pred_mismatches,cpu_error,gpu_error,repeats,cpu_repeats
+ItalyPowerDemand,24,67,1029,ED,NA,1,12,128,0.001126,0.000422,NA,NA,NA,NA,NA,NA,NA,NA,0.044704,NA,3,3
+ItalyPowerDemand,24,67,1029,DTW,full,1,12,128,0.030456,0.007361,NA,NA,NA,NA,NA,NA,NA,NA,0.049563,NA,3,3
+ECG200,96,100,100,ED,NA,1,12,128,0.000501,0.000494,NA,NA,NA,NA,NA,NA,NA,NA,0.120000,NA,3,3
+ECG200,96,100,100,DTW,full,1,12,128,0.095012,0.015778,NA,NA,NA,NA,NA,NA,NA,NA,0.230000,NA,3,3
+GunPoint,150,50,150,ED,NA,1,12,128,0.000526,0.000445,NA,NA,NA,NA,NA,NA,NA,NA,0.086667,NA,3,3
+GunPoint,150,50,150,DTW,full,1,12,128,0.207139,0.026916,NA,NA,NA,NA,NA,NA,NA,NA,0.093333,NA,3,3
+Yoga,426,300,3000,ED,NA,1,12,128,0.183816,0.032068,NA,NA,NA,NA,NA,NA,NA,NA,0.169667,NA,3,3
+Yoga,426,300,3000,DTW,full,1,12,128,303.562633,76.862218,NA,NA,NA,NA,NA,NA,NA,NA,0.163667,NA,3,3

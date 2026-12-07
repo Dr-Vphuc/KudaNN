@@ -1,0 +1,2 @@
+gpu,compute_capability,compiler,cpu_threads,repeats,cpu_repeats,threads_per_block,window,k
+"none",0.0,"6.3.0",12,3,3,128,-1,1
