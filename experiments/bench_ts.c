@@ -76,11 +76,16 @@ static double measure_cpu(TsMetric metric, int window, const TsDataset *tr, cons
     return m;
 }
 
+/* 0 = hướng A (một thread mỗi cặp), 1 = hướng B (một warp mỗi cặp, chỉ DTW) */
+static int g_gpu_variant = 0;
+
 static int gpu_once(TsMetric metric, int window, const TsDataset *tr, const TsDataset *te,
                     int k, int tpb, float *dist, int *preds, TsCudaTiming *tm, double *total_s) {
     double t0 = kudann_now();
-    int rc = ts_cuda_distance_matrix(metric, window, tr->X, tr->n, te->X, te->n, tr->length,
-                                     tpb, dist, tm);
+    int rc = g_gpu_variant == 1
+                 ? ts_cuda_dtw_warp_matrix(window, tr->X, tr->n, te->X, te->n, tr->length, tpb, dist, tm)
+                 : ts_cuda_distance_matrix(metric, window, tr->X, tr->n, te->X, te->n, tr->length,
+                                           tpb, dist, tm);
     if (rc == 0) ts_classify_from_matrix(dist, te->n, tr->n, tr->y, k, preds);
     *total_s = kudann_now() - t0;
     return rc;
@@ -195,6 +200,12 @@ int main(int argc, char **argv) {
 
     FILE *main_csv = open_csv(out_dir, "benchmark_ts.csv");
     FILE *sweep_csv = open_csv(out_dir, "benchmark_ts_threads.csv");
+    FILE *warp_csv = open_csv(out_dir, "benchmark_ts_warp.csv");
+    if (warp_csv) {
+        fprintf(warp_csv, "dataset,length,n_train,n_test,window,threads_per_block,blocks,"
+                          "gpu_s,gpu_kernel_s,gpu_h2d_s,gpu_d2h_s,kernel_a_s,speedup_kernel_vs_a,"
+                          "speedup_total_vs_cpu1,speedup_total_vs_cpun,matrix_mismatches,pred_mismatches,repeats\n");
+    }
     if (main_csv) {
         fprintf(main_csv, "dataset,length,n_train,n_test,metric,window,k,cpu_threads,threads_per_block,"
                           "cpu1_s,cpun_s,gpu_s,gpu_kernel_s,gpu_h2d_s,gpu_d2h_s,"
@@ -296,6 +307,34 @@ int main(int argc, char **argv) {
                     printf("    threads/block %4d: %.4f s (kernel %.4f s)\n", SWEEP_TPB[s], gs.total_s, gs.kernel_s);
                 }
             }
+
+            /* Hướng B (một warp mỗi cặp): quét threads/block, so ma trận với CPU và hướng A */
+            if (metric == TS_METRIC_DTW && warp_csv) {
+                g_gpu_variant = 1;
+                for (int s = 0; s < N_SWEEP; ++s) {
+                    GpuMeasure gb = measure_gpu(metric, w, &tr, &te, k, SWEEP_TPB[s], repeats, dist_gpu, pred_gpu);
+                    if (!gb.ok) {
+                        fprintf(stderr, "%s hướng B tpb=%d: GPU báo lỗi\n", names[d], SWEEP_TPB[s]);
+                        status = 1;
+                        continue;
+                    }
+                    long b_mis = count_float_mismatches(dist_cpu, dist_gpu, cells);
+                    int b_pred_mis = count_mismatches(pred_cpu, pred_gpu, te.n);
+                    if (b_mis != 0) status = 1;
+                    TsCudaTiming tm;
+                    double unused;
+                    gpu_once(metric, w, &tr, &te, k, SWEEP_TPB[s], dist_gpu, pred_gpu, &tm, &unused);
+                    fprintf(warp_csv, "%s,%d,%d,%d,%s,%d,%d,%.6f,%.6f,%.6f,%.6f,%.6f,%.4f,%.4f,%.4f,%ld,%d,%d\n",
+                            names[d], tr.length, tr.n, te.n, wbuf, tm.threads_per_block, tm.blocks, gb.total_s,
+                            gb.kernel_s, gb.h2d_s, gb.d2h_s, g.kernel_s, g.kernel_s / gb.kernel_s,
+                            cpu1_s / gb.total_s, cpun_s / gb.total_s, b_mis, b_pred_mis, repeats);
+                    fflush(warp_csv);
+                    printf("    hướng B, %4d thread/block: %.4f s (kernel %.4f s) = %.2fx hướng A, so CPU %.1fx/%.1fx, lệch %ld\n",
+                           tm.threads_per_block, gb.total_s, gb.kernel_s, g.kernel_s / gb.kernel_s,
+                           cpu1_s / gb.total_s, cpun_s / gb.total_s, b_mis);
+                }
+                g_gpu_variant = 0;
+            }
         }
 
     next:
@@ -309,6 +348,7 @@ int main(int argc, char **argv) {
 
     if (main_csv) fclose(main_csv);
     if (sweep_csv) fclose(sweep_csv);
+    if (warp_csv) fclose(warp_csv);
     if (status != 0) fprintf(stderr, "\nCó lỗi hoặc GPU khác CPU, xem các dòng ở trên.\n");
     return status;
 }

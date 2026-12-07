@@ -237,6 +237,36 @@ static void test_gpu_matches_cpu(void) {
     printf("(đã so GPU với CPU trong %d cấu hình)\n", checked);
 }
 
+/* Hướng B (một warp mỗi cặp): đủ độ dài quanh bội của 32 (một dải, nhiều dải, dải cuối lẻ) và nhiều cửa sổ */
+static void test_gpu_warp_matches_cpu(void) {
+    if (!kudann_cuda_available()) return;
+    enum { NTR = 19, NTE = 13, LMAX = 200 };
+    static float Xtr[NTR * LMAX], Xte[NTE * LMAX], cpu[NTE * NTR], gpu[NTE * NTR];
+    const int lens[] = {1, 2, 5, 31, 32, 33, 63, 64, 65, 100, 200};
+    const int wins[] = {-1, 0, 1, 3, 10, 40};
+    const int tpbs[] = {32, 128, 1024};
+    int checked = 0;
+    for (size_t li = 0; li < sizeof(lens) / sizeof(lens[0]); ++li) {
+        const int L = lens[li];
+        for (int i = 0; i < NTR * L; ++i) Xtr[i] = rnd();
+        for (int i = 0; i < NTE * L; ++i) Xte[i] = rnd();
+        for (size_t wi = 0; wi < sizeof(wins) / sizeof(wins[0]); ++wi) {
+            ts_distance_matrix_cpu(TS_METRIC_DTW, wins[wi], Xtr, NTR, Xte, NTE, L, cpu);
+            for (size_t c = 0; c < sizeof(tpbs) / sizeof(tpbs[0]); ++c) {
+                for (int i = 0; i < NTE * NTR; ++i) gpu[i] = -1.0f;
+                int rc = ts_cuda_dtw_warp_matrix(wins[wi], Xtr, NTR, Xte, NTE, L, tpbs[c], gpu, NULL);
+                CHECK(rc == 0, "hướng B L=%d w=%d tpb=%d trả về lỗi %d", L, wins[wi], tpbs[c], rc);
+                if (rc == 0) {
+                    CHECK(memcmp(cpu, gpu, sizeof(float) * NTE * NTR) == 0,
+                          "hướng B khác CPU: L=%d w=%d tpb=%d", L, wins[wi], tpbs[c]);
+                    checked++;
+                }
+            }
+        }
+    }
+    printf("(đã so hướng B với CPU trong %d cấu hình)\n", checked);
+}
+
 static void test_tie_breaking(void) {
     /* Hai điểm train cách đều: chỉ số nhỏ hơn thắng, giống kudann.h */
     const float X[] = {-1, 1};
@@ -318,6 +348,7 @@ int main(void) {
     test_thread_independence();
     test_gpu_kernel_emulation();
     test_gpu_matches_cpu();
+    test_gpu_warp_matches_cpu();
     test_tie_breaking();
     test_loader();
 

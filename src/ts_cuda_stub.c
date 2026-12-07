@@ -14,3 +14,14 @@ int ts_cuda_distance_matrix(
     (void)n_test; (void)length; (void)threads_per_block; (void)dist; (void)timing;
     return 2;
 }
+
+int ts_cuda_dtw_warp_matrix(
+    int window,
+    const float *X_train, int n_train,
+    const float *X_test, int n_test, int length,
+    int threads_per_block, float *dist, TsCudaTiming *timing
+) {
+    (void)window; (void)X_train; (void)n_train; (void)X_test; (void)n_test; (void)length;
+    (void)threads_per_block; (void)dist; (void)timing;
+    return 2;
+}

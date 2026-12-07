@@ -85,6 +85,18 @@ int ts_cuda_distance_matrix(
     int threads_per_block, float *dist, TsCudaTiming *timing
 );
 
+/*
+ * Hướng B (chỉ DTW): một warp xử lý một cặp, đường chéo chạy trong thanh ghi qua __shfl_up_sync,
+ * hàng biên giữa các dải 32 cột nằm trong shared memory. Cùng kết quả từng bit với CPU.
+ * Cùng quy ước giá trị trả về với ts_cuda_distance_matrix; threads_per_block làm tròn xuống bội của 32.
+ */
+int ts_cuda_dtw_warp_matrix(
+    int window,
+    const float *X_train, int n_train,
+    const float *X_test, int n_test, int length,
+    int threads_per_block, float *dist, TsCudaTiming *timing
+);
+
 /* Chọn k láng giềng gần nhất từ ma trận khoảng cách rồi bỏ phiếu. */
 void ts_classify_from_matrix(
     const float *dist, int n_test, int n_train,

@@ -48,11 +48,12 @@ int ts_distance_matrix_cpu(
             }
         }
 
+        long long p; /* khai báo ngoài vòng for: MSVC không nhận khai báo trong 'omp for' ở chế độ C */
         /* Mọi luồng phải cùng đi qua vòng omp for; luồng thiếu bộ nhớ chỉ bỏ qua phần thân. */
 #ifdef _OPENMP
         #pragma omp for schedule(dynamic, chunk)
 #endif
-        for (long long p = 0; p < total; ++p) {
+        for (p = 0; p < total; ++p) {
             if (metric == TS_METRIC_DTW && !work) continue;
             int t = (int)(p / n_train);
             int i = (int)(p % n_train);

@@ -8,9 +8,11 @@
 !/results/t4/
 !/results/ts_t4/
 !/results/ts_cpu12/
+!/results/ts_rtx3050_warp/
 /data/
 /test_dtw
 /eval_ucr
 /tmp_ucr_*
 /build_omp/
 /bench_ts
+/build_msvc/

@@ -1,0 +1,2 @@
+gpu,compute_capability,compiler,cpu_threads,repeats,cpu_repeats,threads_per_block,window,k
+"NVIDIA GeForce RTX 3050 6GB Laptop GPU",8.6,"unknown",12,3,1,128,-1,1
